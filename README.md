@@ -35,9 +35,12 @@ The arena is divided along its long axis into three zones: `low` (y < 890 px), `
 
 ## Notebooks
 
-Read them in this order. Each ends with a summary of its findings and caveats.
+Notebooks are numbered in reading order (renamed Dec 12, 2026; they had no numbers before). A `b` notebook is the
+slide version of the notebook with its number, which stays the reference. Each analysis notebook ends with a summary of
+its findings and caveats. Notebooks 1-12 run in any Python 3 kernel with the packages below; notebook 13 needs the
+sldata kernel (cbmcore).
 
-### 1. `odor_search_strategy.ipynb`
+### 1. `1_odor_search_strategy.ipynb`
 
 Do mice use the odor? Two behaviors are tested separately:
 
@@ -46,47 +49,91 @@ Do mice use the odor? Two behaviors are tested separately:
 
 Result: the odor has no influence on which end mice go to. Odor trials are slightly cheaper than matched no-odor trials (path about 8% shorter; mice leave the correct end 3.4 percentage points less often).
 
-### 2. `vision_search_strategy.ipynb`
+`1b_odor_search_strategy_slides.ipynb`: its figures for slides, saved to `output/slides_odor_search/`.
+
+### 2. `2_vision_search_strategy.ipynb`
 
 The same analysis on cbm-vision.
 
 Result: the visual stimulus has no detectable effect on direction, persistence or search cost.
 
-### 3. `odor_vs_vision_search_strategy.ipynb`
+`2b_vision_search_strategy_slides.ipynb`: its figures for slides, saved to `output/slides_vision_search/`.
+
+### 3. `3_odor_vs_vision_search_strategy.ipynb`
 
 The two experiments side by side, and compared within mouse.
 
 Result: neither cue steers direction. The odor's small effect on persistence is larger than the stimulus's in 8 of 9 mice. Mice search about 17% more efficiently in the vision sessions even without a cue, most simply from more practice, so each cue is only ever compared with the no-cue trials of its own sessions.
 
-### 4. `marginal_value.ipynb`
+### 4. `4_marginal_value.ipynb`
 
 Treats each end of the arena as a patch and asks when mice abandon one for the other, and whether that follows the marginal value theorem.
 
 Result: there is a typical persistence period of about 4 s, which is one run to the far wall and back; after that, leaving is roughly memoryless. That is about when a fresh patch stops paying, but mice do not leave sooner when the patch is already depleted, and they do not avoid cells they have already checked.
 
-### 5. `search_trajectories.ipynb`
+### 5. `5_search_trajectories.ipynb`
 
 Describes the shape of the search paths (pausing, speed, turning, straightness, wall-following, cells checked per distance) and asks how it changes with experience and what distinguishes a mouse's good sessions.
 
 Result: with experience mice pause less, cover more ground and leave the walls; their paths get only slightly straighter, and only between the odor and vision experiments. A good session is one in which the mouse moves more vigorously (faster, straighter, fewer pauses), but a given distance does not check more cells. Searches get slower and more tortuous the longer they last, so measures are compared at the same point in a search.
 
-### 6. `odor_search_strategy_30min.ipynb`
+### 6. `6_odor_search_strategy_30min.ipynb`
 
-Notebook 1 repeated on the trials that began in the first 30 minutes of each session, when mice are most engaged, followed by a comparison of the first 30 minutes with the rest of the session.
+`1_odor_search_strategy.ipynb` repeated on the trials that began in the first 30 minutes of each session, when mice are most engaged, followed by a comparison of the first 30 minutes with the rest of the session.
 
 Result: mice are clearly less engaged after 30 minutes (fewer trials per minute, longer searches), but the odor effect is not stronger in the first 30 minutes. It is slightly weaker there than over the whole session, and nominally largest after 30 minutes, though that difference is not reliable.
 
-### 7. `occupancy_centroid.ipynb`
+### 7. `7_occupancy_centroid.ipynb`
 
 Heat maps of where each mouse's body is in each behavioral epoch (search, retrieval, consumption), and for the search epoch: every session of every mouse, each mouse against the average mouse, the last three sessions minus the first three, and the best sessions minus the worst.
 
 Result: each mouse has its own map and keeps it from the odor sessions to the vision sessions. Occupancy shifts from the walls to the interior over the whole history (wall lane 51% of search time to 42%) and in a mouse's best sessions compared with its worst, but changes little within either experiment.
 
-### 8. `occupancy_nose.ipynb`
+### 8. `8_occupancy_nose.ipynb`
 
-Notebook 7 with the SLEAP nose in place of the body centroid: where the mouse is checking, not where its body is.
+`7_occupancy_centroid.ipynb` with the SLEAP nose in place of the body centroid: where the mouse is checking, not where its body is.
 
 Result: the same story as the body maps. The nose is outside the target grid, where no target can be, for 42% of search time in odor and 36% in vision; that share falls over the whole history (46% to 35%) and is lower in a mouse's best sessions than in its worst.
+
+`8b_occupancy_nose_slides.ipynb`: its figures for slides (smoothed maps, mice named Mouse 1-9), saved to `output/slides/`.
+
+### 9. `9_occupancy_uniformity.ipynb`
+
+Reduces each session's nose map to one number, how evenly search time is spread over the target grid (normalized
+entropy), and asks whether sessions with more trials are searched more evenly.
+
+Result: within a mouse, yes in odor (r = 0.55, 9/9 mice), more weakly in vision (r = 0.29, 7/9), and not just through
+experience. The index barely moves (0.92-0.99).
+
+### 10. `10_distance_vs_trials.ipynb`
+
+The same question for distance travelled and the path-shape measures of `5_search_trajectories.ipynb`.
+
+Result: session distance tracks trials, but mostly by construction (every trial adds a walk to the port). Distance while
+searching barely changes; what rises with trials is search speed (9/9 mice in both experiments).
+
+### 11. `11_occupancy_flip.ipynb`
+
+The nose maps of `8b_occupancy_nose_slides.ipynb` drawn separately for each flip state, matched by the target's end.
+
+Result: the visual cue does not change the map. The odor does, but not by drawing the nose to its end: with the odor on,
+mice spend more time beyond the far end row (15.3% of search time against 9.3%, 9/9 mice).
+
+### 12. `12_flip_state_grids.ipynb`
+
+The target grid of each flip state as transparent PNGs for overlaying on video, saved to `output/slides_flip/`.
+
+### 13. `13_run_trajectories.ipynb`
+
+What cbm-direction's and cbm-sr's +y and −y runs are, frame by frame and on average within and across mice, and how
+much of the behavior they leave out. Runs follow the two projects' definitions exactly (`src/runs.py`, checked frame by
+frame against their code).
+
+Result: about half of the search epoch is in no run (cbm-direction's runs hold 47-52%, cbm-sr's 32-36%), mostly
+because the mouse is moving slower than 3 cm/s. A run is a fragment of movement (median 0.3-0.5 s, a third of a cell to
+one cell along y), not a trip along the arena. +y and −y runs come from different places: run time piles up in the half
+a run is heading into, and most mice keep the two directions in different lanes. cbm-direction's label covers 180° of
+heading, and 27-29% of its run time is mostly sideways movement.
 
 ## Code
 
@@ -100,8 +147,11 @@ The notebooks are the only code in the base directory. Everything they share is 
 | `src/trajectories.py` | Describes each search path on the SLEAP body centroid, by how long the search has been going, and totals the ground covered in each session. |
 | `src/epochs.py` | Labels every frame as search (searching, including the ITI), retrieval (target found, heading to the port) or consumption (at the port), as in cbmcore.epochs. |
 | `src/occupancy.py` | Builds occupancy maps per session (time per bin) for the body centroid and for the nose, one per epoch. |
+| `src/occupancy_flip.py` | Nose occupancy maps split by flip state and the target's end, for notebook 11. |
+| `src/runs.py` | Labels every search frame +y, −y or neither under cbm-direction's and cbm-sr's definitions, with the reason a frame is left out; writes the run tables, time budgets, occupancy and heading per direction to `E:/<experiment>/output/task_behavior_runs/`. Needs cbmcore. |
+| `src/style.py` | Colors (mice take cbm-qc's palette), rcParams for notebooks and slides. |
 | `src/stats.py` | Stratified two-group comparisons with permutation tests, per-mouse summaries, hazard and Kaplan-Meier estimates. |
-| `output/` | The tables the notebooks load: `trials`, `visits`, `trajectories` and `sessions`, each as `<name>.csv` for odor and `<name>_vision.csv` for vision, plus the occupancy maps as `occupancy*.npz` (body centroid) and `occupancy_nose*.npz` (nose). |
+| `output/` | The tables the notebooks load: `trials`, `visits`, `trajectories` and `sessions`, each as `<name>.csv` for odor and `<name>_vision.csv` for vision, plus the occupancy maps as `occupancy*.npz` (body centroid), `occupancy_nose*.npz` (nose) and `occupancy_flip_nose*.npz`, and the slide figures. Notebook 13's tables are on E: instead (`src/runs.py`), as the Dec 2, 2026 rule asks of new data. |
 
 ## Rebuilding
 
@@ -112,15 +162,17 @@ python -m src.trials          # both experiments; add `vision` or `odor` for one
 python -m src.visits
 python -m src.trajectories
 python -m src.occupancy
+python -m src.occupancy_flip
+python -m src.runs            # sldata environment (needs cbmcore); writes to E:/<experiment>/output/task_behavior_runs/
 ```
 
 Then re-run the notebooks. The matched comparisons use 5,000-shuffle permutation tests and take a minute or two per notebook.
 
-Requires numpy, pandas, scipy and matplotlib.
+Requires numpy, pandas, scipy and matplotlib; `src/runs.py` and notebook 13 also need cbmcore (the sldata environment).
 
 ## Conventions used throughout
 
-- **A search** runs from the first frame of a trial to the frame the target is found. Walking to the port, drinking and the ITI are not part of it. The two occupancy notebooks instead use the lab's *search epoch* (`src/epochs.py`, as in cbmcore), which starts when the mouse leaves the port and so includes the ITI.
+- **A search** runs from the first frame of a trial to the frame the target is found. Walking to the port, drinking and the ITI are not part of it. The occupancy notebooks instead use the lab's *search epoch* (`src/epochs.py`, as in cbmcore; notebook 13 takes it from cbmcore itself), which starts when the mouse leaves the port and so includes the ITI.
 - **Position** is the nose point the task tracked online (`bonsai_centroid`). It sticks and jumps, so path shape in notebook 5 is measured on the SLEAP body centroid instead, and distances there are about 60% of the nose-path distances in notebooks 1-4.
 - **Dropped everywhere**: trial 0 of each session (free reward) and trials where the target was never found.
 - **Dropped from cost and patch analyses**: searches longer than 120 s (`MAX_SEARCH_S`), and trials with the target in the middle row.

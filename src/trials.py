@@ -144,7 +144,7 @@ def load_trials(experiment='odor'):
     t = pd.read_csv(cfg.TRIALS_CSV[experiment], dtype={'mouse': str})
     t = analysed(t[t['found']], experiment)
     t['cue'] = t['flip'] != 2            # odor (cbm-odor) or visual stimulus (cbm-vision) present
-    t['odor'] = t['cue']                 # name used by odor_search_strategy.ipynb
+    t['odor'] = t['cue']                 # name used by 1_odor_search_strategy.ipynb
     # where the target is relative to where the mouse was when the trial began
     t['geometry'] = np.where(t['target_zone'] == 'mid', 'target in middle',
                     np.where(t['start_zone'] == 'mid', 'from middle',

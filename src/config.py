@@ -81,7 +81,7 @@ MAX_SEARCH_S = 120
 
 # An entry into an end zone counts as a visit to that end only if the nose gets at
 # least this far in (one cell: past the first row of targets). Shallower dips are the
-# mouse hovering at the middle row, where the ports are (see marginal_value.ipynb).
+# mouse hovering at the middle row, where the ports are (see 4_marginal_value.ipynb).
 MIN_VISIT_DEPTH = CELL_H
 
 # Path shape (trajectories.py) is measured on the SLEAP body centroid, which tracks
