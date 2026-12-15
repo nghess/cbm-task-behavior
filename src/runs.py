@@ -5,8 +5,8 @@ by the SLEAP nose. What they share (cbm-direction src/cbmdir/data.py, cbm-sr src
 
   velocity   of the body centroid, in cm/s: Gaussian-smoothed over SMOOTH_FRAMES frames within stretches without a
              frame gap longer than MAX_GAP_MS, then np.gradient against time.
-  frames     from trial 1 on, in cbmcore's search epoch (which includes the ITI), moving at >= MIN_SPEED, with the nose
-             inside cbmcore's arena.PLACE_BOX.
+  frames     from trial 1 on, in cbmcore's search epoch (which includes the ITI), moving at >= MIN_SPEED (2 cm/s since
+             Dec 14, 2026; 3 cm/s before), with the nose inside cbmcore's arena.PLACE_BOX.
   direction  +y (toward the high-y end) when the centroid's vy > 0.
 
 Where they differ:
@@ -54,7 +54,7 @@ from .trials import analysed, discover_sessions
 POINT, BODY = 'nose', 'centroid'      # where the mouse is; which way it is going
 SMOOTH_FRAMES = 3                     # Gaussian sd (frames, ~0.1 s) on the centroid before its velocity
 MAX_GAP_MS = 100.0                    # longer frame gaps break velocity stretches, segments and passes
-MIN_SPEED = 3.0                       # cm/s
+MIN_SPEED = 2.0                       # cm/s (3 until Dec 14, 2026; the user's decision, for every cbm project)
 # cbm-direction
 DIRECTION_BIN_PX = arena.DEFAULT_BIN_PX       # 129 px: its place-map grid, on which the port bins are found
 PORTS_PX = {'left': (24, 968), 'right': (852, 988)}
@@ -72,7 +72,7 @@ ALIGN_FRAMES = 60                     # mean path from a run's start: up to 60 f
 
 OUT_NAME = 'task_behavior_runs'
 EXPERIMENT_DIR = {'odor': 'cbm-odor', 'vision': 'cbm-vision'}
-ABOUT = ("cbm-task-behavior src/runs.py: +y and -y runs as cbm-direction and cbm-sr define them (search epoch), what "
+ABOUT = (f"cbm-task-behavior src/runs.py: +y and -y runs as cbm-direction and cbm-sr define them (search epoch, moving >= {MIN_SPEED:g} cm/s), what "
          "each leaves out, run tables, occupancy and heading per direction; read by 13_run_trajectories.ipynb")
 KEYS = ['mouse', 'session', 'session_type', 'session_num']
 COLUMNS = list(dict.fromkeys([*epochs.COLUMNS, 'trial_number', 'flip_state', 'timestamp_ms',
@@ -113,10 +113,10 @@ def stretches(on, key, gap):
     return np.where(on, np.cumsum(start) - 1, -1)
 
 
-def label_frames(ev, clock):
+def label_frames(ev, clock, min_speed=MIN_SPEED):
     """One row per frame of an events table (in clock order): positions, the body's velocity, and for each definition
     its label (`dir_<def>`: +1, -1, or 0 out of runs), run id (`run_<def>`, -1 out of runs) and why a search frame is
-    out (`why_<def>`: index into REASONS, -1 in a run or outside the search epoch)."""
+    out (`why_<def>`: index into REASONS, -1 in a run or outside the search epoch). min_speed in cm/s."""
     t_ms = ev['timestamp_ms' if clock == 'ephys' else 'bonsai_ts'].to_numpy(float)
     epoch = epochs.label_epochs(ev)
     x, y = (ev[c].to_numpy(float) for c in events.xy(POINT))
@@ -134,7 +134,7 @@ def label_frames(ev, clock):
 
     # cbm-direction: sign of vy on moving frames in the box, without the ports
     b, _ = in_box(x, y, DIRECTION_BIN_PX)
-    base_reasons = [trial <= 0, b < 0, ~(np.nan_to_num(speed) >= MIN_SPEED)]
+    base_reasons = [trial <= 0, b < 0, ~(np.nan_to_num(speed) >= min_speed)]
     ports = np.isin(b, port_bins()) | poke
     on = search & ~np.any(base_reasons, axis=0) & np.isfinite(np.arctan2(vy, vx)) & ~ports
     f['run_direction'] = stretches(on, plus, gap)
@@ -143,7 +143,7 @@ def label_frames(ev, clock):
 
     # cbm-sr: sectors of 90 degrees; +y and -y passes of at least MIN_PASS_FRAMES frames
     b, _ = in_box(x, y, SR_BIN_PX)
-    base_reasons = [trial <= 0, b < 0, ~(np.hypot(np.nan_to_num(vx), np.nan_to_num(vy)) >= MIN_SPEED)]
+    base_reasons = [trial <= 0, b < 0, ~(np.hypot(np.nan_to_num(vx), np.nan_to_num(vy)) >= min_speed)]
     along_y = np.abs(np.nan_to_num(vy)) >= np.abs(np.nan_to_num(vx))
     use = search & ~np.any(base_reasons, axis=0)
     sector = np.where(use, np.where(along_y, np.where(np.nan_to_num(vy) > 0, 0, 1), np.where(np.nan_to_num(vx) > 0, 2, 3)), -9)
@@ -211,12 +211,17 @@ def aligned(f, d):
     return out
 
 
+def load_session_events(path):
+    """(events, clock) of one session's events.csv: the ephys clock, or bonsai_ts where the session is not synced."""
+    try:
+        return load_events(path, columns=COLUMNS, clock='ephys'), 'ephys'
+    except ValueError:
+        return load_events(path, columns=[c for c in COLUMNS if c != 'timestamp_ms'], clock='bonsai'), 'bonsai'
+
+
 def session_runs(path):
     """(runs, budget rows, arrays) for one session's events.csv."""
-    try:
-        ev, clock = load_events(path, columns=COLUMNS, clock='ephys'), 'ephys'
-    except ValueError:
-        ev, clock = load_events(path, columns=[c for c in COLUMNS if c != 'timestamp_ms'], clock='bonsai'), 'bonsai'
+    ev, clock = load_session_events(path)
     f = label_frames(ev, clock)
     dt = f['dt'].to_numpy()
     occ = lambda m: np.histogram2d(f['y'][m], f['x'][m], bins=[Y_EDGES, X_EDGES], weights=dt[m])[0]

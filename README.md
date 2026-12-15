@@ -129,11 +129,27 @@ What cbm-direction's and cbm-sr's +y and −y runs are, frame by frame and on av
 much of the behavior they leave out. Runs follow the two projects' definitions exactly (`src/runs.py`, checked frame by
 frame against their code).
 
-Result: about half of the search epoch is in no run (cbm-direction's runs hold 47-52%, cbm-sr's 32-36%), mostly
-because the mouse is moving slower than 3 cm/s. A run is a fragment of movement (median 0.3-0.5 s, a third of a cell to
-one cell along y), not a trip along the arena. +y and −y runs come from different places: run time piles up in the half
-a run is heading into, and most mice keep the two directions in different lanes. cbm-direction's label covers 180° of
-heading, and 27-29% of its run time is mostly sideways movement.
+Result (at 2 cm/s, the speed threshold since Dec 14, 2026): much of the search epoch is in no run (cbm-direction's runs
+hold 58-62%, cbm-sr's 38-42%; 47-52% and 32-36% at the old 3 cm/s), mostly because the mouse is moving slower than
+2 cm/s. A run is a fragment of movement (median 0.3-0.5 s, under a third of a cell to under one cell along y), not a
+trip along the arena. +y and −y runs come from different places: run time piles up in the half a run is heading into,
+and most mice keep the two directions in different lanes. cbm-direction's label covers 180° of heading, and 29-31% of
+its run time is mostly sideways movement.
+
+### 14. `14_rate_map_checks.ipynb`
+
+Are cbm-direction's and cbm-sr's +y and −y rate maps right, and could their "separate maps" come from the two
+directions sampling the arena differently (notebook 13)? Every high-SSI ob and hc unit of every session with ephys, both
+run definitions at 2 cm/s (`src/ratemaps.py`): the maps against cbmcore's `PlaceMaps.rate_map`, a constant-rate cell,
+position-only twins of each unit (its own pooled map, the real path, its own run-to-run variability; also with its speed
+tuning, or placed by the body), split halves, occupancy thresholds, maps built at points from ahead of the nose to behind
+the body, a spike-time shift sweep, and the projects' saved tables.
+
+Result: the maps are normalized correctly (identical to cbmcore's; spikes per direction identical to cbm-sr's table),
+and sampling alone leaves a cell's two maps nearly identical (twins' noise-free r 0.99-1.00). 69-79% of ob units (73-77%
+of hc) have +y and −y maps more different than 95% of their twins', and split halves, well-sampled bins, speed tuning,
+the reference point and spike timing do not remove it. hc and video clocks agree within a few frames. Not tested:
+sniffing and nearing the water ports, which differ by direction at one place.
 
 ## Code
 
@@ -149,9 +165,10 @@ The notebooks are the only code in the base directory. Everything they share is 
 | `src/occupancy.py` | Builds occupancy maps per session (time per bin) for the body centroid and for the nose, one per epoch. |
 | `src/occupancy_flip.py` | Nose occupancy maps split by flip state and the target's end, for notebook 11. |
 | `src/runs.py` | Labels every search frame +y, −y or neither under cbm-direction's and cbm-sr's definitions, with the reason a frame is left out; writes the run tables, time budgets, occupancy and heading per direction to `E:/<experiment>/output/task_behavior_runs/`. Needs cbmcore. |
+| `src/ratemaps.py` | Checks on cbm-direction's and cbm-sr's +y and −y rate maps, for notebook 14: maps against cbmcore's `PlaceMaps.rate_map`, position-only twins of every high-SSI ob and hc unit (place, speed and body), split halves, occupancy thresholds, a spike-time shift sweep and the center shift B; writes `E:/<experiment>/output/task_behavior_ratemaps/`. Needs cbmcore. |
 | `src/style.py` | Colors (mice take cbm-qc's palette), rcParams for notebooks and slides. |
 | `src/stats.py` | Stratified two-group comparisons with permutation tests, per-mouse summaries, hazard and Kaplan-Meier estimates. |
-| `output/` | The tables the notebooks load: `trials`, `visits`, `trajectories` and `sessions`, each as `<name>.csv` for odor and `<name>_vision.csv` for vision, plus the occupancy maps as `occupancy*.npz` (body centroid), `occupancy_nose*.npz` (nose) and `occupancy_flip_nose*.npz`, and the slide figures. Notebook 13's tables are on E: instead (`src/runs.py`), as the Dec 2, 2026 rule asks of new data. |
+| `output/` | The tables the notebooks load: `trials`, `visits`, `trajectories` and `sessions`, each as `<name>.csv` for odor and `<name>_vision.csv` for vision, plus the occupancy maps as `occupancy*.npz` (body centroid), `occupancy_nose*.npz` (nose) and `occupancy_flip_nose*.npz`, and the slide figures. Notebooks 13 and 14's tables are on E: instead (`src/runs.py`, `src/ratemaps.py`), as the Dec 2, 2026 rule asks of new data. |
 
 ## Rebuilding
 
@@ -164,16 +181,19 @@ python -m src.trajectories
 python -m src.occupancy
 python -m src.occupancy_flip
 python -m src.runs            # sldata environment (needs cbmcore); writes to E:/<experiment>/output/task_behavior_runs/
+python -m src.ratemaps        # sldata; ~20 min with 8 processes; writes to E:/<experiment>/output/task_behavior_ratemaps/
 ```
 
 Then re-run the notebooks. The matched comparisons use 5,000-shuffle permutation tests and take a minute or two per notebook.
 
-Requires numpy, pandas, scipy and matplotlib; `src/runs.py` and notebook 13 also need cbmcore (the sldata environment).
+Requires numpy, pandas, scipy and matplotlib; `src/runs.py`, `src/ratemaps.py` and notebooks 13-14 also need cbmcore (the sldata
+environment).
 
 ## Conventions used throughout
 
 - **A search** runs from the first frame of a trial to the frame the target is found. Walking to the port, drinking and the ITI are not part of it. The occupancy notebooks instead use the lab's *search epoch* (`src/epochs.py`, as in cbmcore; notebook 13 takes it from cbmcore itself), which starts when the mouse leaves the port and so includes the ITI.
 - **Position** is the nose point the task tracked online (`bonsai_centroid`). It sticks and jumps, so path shape in notebook 5 is measured on the SLEAP body centroid instead, and distances there are about 60% of the nose-path distances in notebooks 1-4.
+- **Moving** (notebooks 13-14) means a body-centroid speed of at least 2 cm/s, the threshold every cbm project uses since Dec 14, 2026 (3 cm/s before).
 - **Dropped everywhere**: trial 0 of each session (free reward) and trials where the target was never found.
 - **Dropped from cost and patch analyses**: searches longer than 120 s (`MAX_SEARCH_S`), and trials with the target in the middle row.
 - **Comparisons are stratified**: effects are computed within mouse and within the nuisance variables that matter (target cell, start zone, previous target's end), then summarised across mice. Position-based measures such as occupancy are avoided because a search ends at the target, which biases them toward the target's end.
