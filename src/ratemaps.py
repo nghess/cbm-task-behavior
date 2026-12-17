@@ -41,9 +41,9 @@ without the ports (ssi_noports >= MIN_SSI, stability_noports >= MIN_STABILITY, n
 cbm-direction selects them. Sessions: every x (cbm-odor) or v (cbm-vision) session with units and events on the
 ephys clock, less the bad sessions (EXCLUDE).
 
-CONFIGS: cbm-direction's segments and cbm-sr's passes at 2 cm/s (the threshold since Dec 14, 2026), and both again at
-3 cm/s, the threshold their saved tables were made with (output/direction_noports_ssi/dir_units.csv,
-output/sr_search/sr_dirmap_units.csv), to check against them.
+CONFIGS: cbm-direction's segments and cbm-sr's passes at 2 cm/s (R.MIN_SPEED, the threshold since Dec 14, 2026), the
+threshold of their saved tables (output/direction_noports_ssi/dir_units.csv, output/sr_search/sr_dirmap_units.csv), so the
+notebook checks against them. Until Dec 16, 2026 both were also built at 3 cm/s, for cbm-sr's tables of then.
 
 Writes E:/<experiment>/output/task_behavior_ratemaps/:
   units.csv  one row per unit and config (columns above, plus seconds and spikes per direction).
@@ -82,12 +82,11 @@ SHIFTS_MS = np.arange(-1000, 1001, 100)   # spike-time shifts of the sweep
 POINTS = (-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0)   # along nose -> body, in nose-body lengths
 N_SIM = 100
 N_SPEED = 10
-CONFIGS = (('direction', 2.0), ('sr', 2.0), ('direction', 3.0), ('sr', 3.0))
+CONFIGS = (('direction', R.MIN_SPEED), ('sr', R.MIN_SPEED))
 VARIANTS = ('place', 'speed', 'body')
 TYPES = {'cbm-odor': 'x', 'cbm-vision': 'v'}
 EXPERIMENTS = {'odor': 'cbm-odor', 'vision': 'cbm-vision'}
-EXCLUDE = {('cbm-odor', '9004', 'x3'), ('cbm-odor', '9003', 'x12'),            # ephys stopped early
-           ('cbm-vision', '9009', 'v4'), ('cbm-vision', '9009', 'v5'), ('cbm-vision', '9009', 'v9')}  # cluster_notes
+EXCLUDE = paths.BAD_SESSIONS             # cbmcore's list (d:/code/CLAUDE.md, "Bad sessions")
 OUT_NAME = 'task_behavior_ratemaps'
 ABOUT = ("cbm-task-behavior src/ratemaps.py: checks on cbm-direction's and cbm-sr's +y / -y rate maps (occupancy "
          "normalization against cbmcore, position-only twins), high-SSI ob and hc units, search epoch; read by "
