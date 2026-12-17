@@ -37,7 +37,7 @@ The arena is divided along its long axis into three zones: `low` (y < 890 px), `
 
 Notebooks are numbered in reading order (renamed Dec 12, 2026; they had no numbers before). A `b` notebook is the
 slide version of the notebook with its number, which stays the reference. Each analysis notebook ends with a summary of
-its findings and caveats. Notebooks 1-12 run in any Python 3 kernel with the packages below; notebook 13 needs the
+its findings and caveats. Notebooks 1-12 run in any Python 3 kernel with the packages below; notebooks 13-15 need the
 sldata kernel (cbmcore).
 
 ### 1. `1_odor_search_strategy.ipynb`
@@ -149,7 +149,22 @@ Result: the maps are normalized correctly (identical to cbmcore's; spikes per di
 and sampling alone leaves a cell's two maps nearly identical (twins' noise-free r 0.99-1.00). 69-79% of ob units (73-77%
 of hc) have +y and −y maps more different than 95% of their twins', and split halves, well-sampled bins, speed tuning,
 the reference point and spike timing do not remove it. hc and video clocks agree within a few frames. Not tested:
-sniffing and nearing the water ports, which differ by direction at one place.
+sniffing and nearing the water ports, which differ by direction at one place (notebook 15 measures the behavior).
+
+### 15. `15_port_approach.ipynb`
+
+Does the mouse run or sniff differently nearing a water port than leaving it, at the same distance? cbm-direction's RnP GLM
+with the ports has a term for exactly that difference in a unit's rate, with speed and sniff rate in the model only as fixed
+gains. On that model's definitions (`src/port_approach.py`: the port at the middle row's end bin, distance from the nose,
+toward or away by the body's velocity on frames moving ≥ 2 cm/s, the port bins and pokes left out), search epoch, every
+session for speed and the sessions with cbm-sniff's output for sniff rate: speed and sniff rate by distance, nearing against
+leaving, for each port and mouse; from the low and from the high end; around port visits (pokes during the search and
+reward visits); and the retrieval epoch for contrast.
+
+Result: in both tasks and every mouse, the mouse moves faster nearing a port than leaving it within 5 cm (by 2-3 cm/s) and
+slower from 10 cm out (by about 2 cm/s), and sniffs more slowly nearing a port than leaving it at nearly every distance (by
+0.6-0.8 sniffs/sec over the GLM's range, more far from the port), the same from either end. The differences are within one
+of the GLM's speed or sniff-rate bins (ratios 0.90-0.93).
 
 ## Code
 
@@ -166,9 +181,10 @@ The notebooks are the only code in the base directory. Everything they share is 
 | `src/occupancy_flip.py` | Nose occupancy maps split by flip state and the target's end, for notebook 11. |
 | `src/runs.py` | Labels every search frame +y, −y or neither under cbm-direction's and cbm-sr's definitions, with the reason a frame is left out; writes the run tables, time budgets, occupancy and heading per direction to `E:/<experiment>/output/task_behavior_runs/`. Needs cbmcore. |
 | `src/ratemaps.py` | Checks on cbm-direction's and cbm-sr's +y and −y rate maps, for notebook 14: maps against cbmcore's `PlaceMaps.rate_map`, position-only twins of every high-SSI ob and hc unit (place, speed and body), split halves, occupancy thresholds, a spike-time shift sweep and the center shift B; writes `E:/<experiment>/output/task_behavior_ratemaps/`. Needs cbmcore. |
+| `src/port_approach.py` | Speed and sniff rate nearing a water port against leaving it, for notebook 15, on cbm-direction's port-GLM definitions (copied, not imported): profiles by distance, port, half, motion (toward, away, still) and epoch, and time courses around port visits; writes `E:/<experiment>/output/task_behavior_ports/`. Needs cbmcore. |
 | `src/style.py` | Colors (mice take cbm-qc's palette), rcParams for notebooks and slides. |
 | `src/stats.py` | Stratified two-group comparisons with permutation tests, per-mouse summaries, hazard and Kaplan-Meier estimates. |
-| `output/` | The tables the notebooks load: `trials`, `visits`, `trajectories` and `sessions`, each as `<name>.csv` for odor and `<name>_vision.csv` for vision, plus the occupancy maps as `occupancy*.npz` (body centroid), `occupancy_nose*.npz` (nose) and `occupancy_flip_nose*.npz`, and the slide figures. Notebooks 13 and 14's tables are on E: instead (`src/runs.py`, `src/ratemaps.py`), as the Dec 2, 2026 rule asks of new data. |
+| `output/` | The tables the notebooks load: `trials`, `visits`, `trajectories` and `sessions`, each as `<name>.csv` for odor and `<name>_vision.csv` for vision, plus the occupancy maps as `occupancy*.npz` (body centroid), `occupancy_nose*.npz` (nose) and `occupancy_flip_nose*.npz`, and the slide figures. Notebooks 13-15's tables are on E: instead (`src/runs.py`, `src/ratemaps.py`, `src/port_approach.py`), as the Dec 2, 2026 rule asks of new data. |
 
 ## Rebuilding
 
@@ -182,11 +198,12 @@ python -m src.occupancy
 python -m src.occupancy_flip
 python -m src.runs            # sldata environment (needs cbmcore); writes to E:/<experiment>/output/task_behavior_runs/
 python -m src.ratemaps        # sldata; ~20 min with 8 processes; writes to E:/<experiment>/output/task_behavior_ratemaps/
+python -m src.port_approach   # sldata; ~2 min with 6 processes; writes to E:/<experiment>/output/task_behavior_ports/
 ```
 
 Then re-run the notebooks. The matched comparisons use 5,000-shuffle permutation tests and take a minute or two per notebook.
 
-Requires numpy, pandas, scipy and matplotlib; `src/runs.py`, `src/ratemaps.py` and notebooks 13-14 also need cbmcore (the sldata
+Requires numpy, pandas, scipy and matplotlib; `src/runs.py`, `src/ratemaps.py`, `src/port_approach.py` and notebooks 13-15 also need cbmcore (the sldata
 environment).
 
 ## Conventions used throughout
