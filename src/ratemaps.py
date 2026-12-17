@@ -62,6 +62,7 @@ from scipy import sparse
 from scipy.ndimage import gaussian_filter
 
 from cbmcore import arena, load_units, outputs, paths
+from cbmcore import stats as unit_tables
 from cbmcore.place import MIN_OCCUPANCY_S, PlaceMaps, nearest_frame
 
 from . import runs as R
@@ -101,11 +102,11 @@ def sessions(experiment):
 
 def high_units(sess, region):
     """(units, spike_ms) of the region's high-SSI units (ssi.csv _noports, spike counts matching the sorting)."""
-    p = sess.exp_dir / f'{region}-stats' / sess.mouse / sess.session / 'ssi.csv'
-    if not sess.has_units(region) or not p.exists():
+    s = unit_tables.read(sess, region, 'ssi')
+    if not sess.has_units(region) or s is None:
         return pd.DataFrame(), []
     u, spikes = load_units(sess, region)
-    s = pd.read_csv(p).rename(columns={'unit_id': 'cluster_id', 'n_spikes': 'n_spikes_ssi'})
+    s = s.rename(columns={'unit_id': 'cluster_id', 'n_spikes': 'n_spikes_ssi'})
     u = u.reset_index().merge(s[['cluster_id', 'n_spikes_ssi', 'ssi_noports', 'stability_noports']], on='cluster_id')
     keep = ((u['n_spikes'] == u['n_spikes_ssi']) & (u['ssi_noports'] >= MIN_SSI)
             & (u['stability_noports'] >= MIN_STABILITY))
