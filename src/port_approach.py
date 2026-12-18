@@ -6,7 +6,8 @@ in that model too, but only as gains that do not depend on place or direction. T
 itself differs between nearing and leaving a port: if mice run or sniff differently on the way in than on the way out,
 a port term can stand in for speed or sniffing, and the +y / -y maps can differ near the ports for the same reason.
 
-Definitions, as cbm-direction's glm_ports.py (copied, not imported):
+Definitions, as cbm-direction's glm_ports.py (the port centers and the approach are cbmcore.arena's port_centers and
+port_approach, which both use since Dec 17, 2026):
 
   port       the center of the leftmost (left port) or rightmost (right port) bin of the middle row of cbmcore's 129 px
              place grid over arena.PLACE_BOX. The port's own bin (port_bin) is the 129 px bin holding the port as
@@ -20,8 +21,8 @@ Definitions, as cbm-direction's glm_ports.py (copied, not imported):
              the low end is +y movement, from the high end -y.
   sniff rate sniffs/sec per frame from cbm-sniff's good inhalations (output/sniff/<mouse>/<session>/sniff_params.mat, else
              its Python port's output/sniff_py/.../sniff_params.npy), time-weighted 1 / inhalation interval over the
-             frame, intervals implying 1-20 sniffs/sec, defined where they cover half the frame (cbm-direction's
-             data.sniff_per_frame). Inhalations are on the ephys clock, so sessions without it have no sniff rate.
+             frame, intervals implying 1-20 sniffs/sec, defined where they cover half the frame (cbmcore.sniff,
+             as cbm-direction and cbm-sr). Inhalations are on the ephys clock, so sessions without it have no sniff rate.
 
 Frames: trial >= 1 and the nose inside PLACE_BOX, in cbmcore's search epoch (with the ITI), and for comparison in the
 retrieval epoch (target found, on the way to drink), which cbm-direction's models never see.
@@ -46,9 +47,8 @@ from multiprocessing import Pool
 
 import numpy as np
 import pandas as pd
-import scipy.io
 
-from cbmcore import arena, epochs, events, outputs
+from cbmcore import Session, arena, epochs, events, outputs, sniff
 
 from . import config as cfg
 from . import runs as R
@@ -57,8 +57,6 @@ from .trials import analysed, discover_sessions
 MIN_SPEED = R.MIN_SPEED                       # 2 cm/s
 DIST_EDGES = np.arange(0, 27.5 + 1e-9, 2.5)   # cm; the GLM's port bins are the first 9 (its last holds >= 20 cm)
 GLM_MAX_CM = 22.5
-SNIFF_HZ = (1.0, 20.0)
-MIN_SNIFF_COVER = 0.5
 PERI_S, PERI_BIN_S, MIN_OUT_S = 3.0, 0.1, 1.0
 EPOCHS = {'search': epochs.SEARCH, 'retrieval': epochs.RETRIEVAL}
 PORTS = ('left', 'right')
@@ -71,51 +69,18 @@ ABOUT = ("cbm-task-behavior src/port_approach.py: speed and sniff rate nearing a
 
 
 def port_centers():
-    """{'left': (x, y), 'right': (x, y)} px: centers of the leftmost and rightmost 129 px bins of the middle row, as
-    cbm-direction's glm_ports.port_centers."""
-    _, pm = R.in_box([0], [0], R.DIRECTION_BIN_PX)
-    xc = (pm.x_edges[:-1] + pm.x_edges[1:]) / 2
-    yc = (pm.y_edges[:-1] + pm.y_edges[1:]) / 2
-    y = float(yc[len(yc) // 2])
-    return {'left': (float(xc[0]), y), 'right': (float(xc[-1]), y)}
-
-
-def frame_edges(t_ms):
-    t = np.asarray(t_ms, float)
-    mid = (t[:-1] + t[1:]) / 2
-    return np.r_[t[0] - (mid[0] - t[0]), mid, t[-1] + (t[-1] - mid[-1])]
-
-
-def sniff_per_frame(i_ms, good, t_ms, hz_range=SNIFF_HZ, min_cover=MIN_SNIFF_COVER):
-    """Sniff rate (sniffs/sec) per frame from inhalation onsets i_ms and their good flags (cbm-direction's
-    data.sniff_per_frame, itself cbm-sr's covar.sniff_per_frame)."""
-    i_ms, good, t_ms = np.asarray(i_ms, float), np.asarray(good, bool), np.asarray(t_ms, float)
-    dur = np.diff(i_ms)
-    with np.errstate(divide='ignore'):
-        hz = 1000.0 / dur
-    ok = good[:-1] & good[1:] & (hz >= hz_range[0]) & (hz <= hz_range[1])
-    edges = frame_edges(t_ms)
-    cum_cover = np.r_[0.0, np.cumsum(np.where(ok, dur, 0.0))]
-    cum_hz = np.r_[0.0, np.cumsum(np.where(ok, hz * dur, 0.0))]
-    cover = np.diff(np.interp(edges, i_ms, cum_cover))
-    area = np.diff(np.interp(edges, i_ms, cum_hz))
-    with np.errstate(invalid='ignore', divide='ignore'):
-        return np.where(cover >= min_cover * np.diff(edges), area / cover, np.nan)
-
-
-def sniff_file(experiment, mouse, session):
-    root = cfg.DATA_ROOT / R.EXPERIMENT_DIR[experiment] / 'output'
-    mat = root / 'sniff' / mouse / session / 'sniff_params.mat'
-    return mat if mat.exists() else root / 'sniff_py' / mouse / session / 'sniff_params.npy'
+    """{'left': (x, y), 'right': (x, y)} px: centers of the leftmost and rightmost 129 px bins of the middle row
+    (cbmcore.arena.port_centers, the definition of cbm-direction's ports GLM)."""
+    return arena.port_centers(R.DIRECTION_BIN_PX)
 
 
 def load_sniff(experiment, mouse, session, t_ms, clock):
-    """Sniff rate per frame, or NaN throughout where there is no sniff file or no ephys clock."""
-    f = sniff_file(experiment, mouse, session)
-    if clock != 'ephys' or not f.exists():
+    """Sniff rate per frame (cbmcore.sniff, as cbm-direction and cbm-sr), or NaN throughout where there is no sniff file
+    or no ephys clock."""
+    sess = Session(R.EXPERIMENT_DIR[experiment], mouse, session)
+    if clock != 'ephys' or not sniff.has_sniff(sess):
         return np.full(len(t_ms), np.nan)
-    p = scipy.io.loadmat(f)['sniff_params'] if f.suffix == '.mat' else np.load(f)
-    return sniff_per_frame(p[:, 0], p[:, 2] != 0, t_ms)
+    return sniff.rate_per_frame(*sniff.load_inhalations(sess), t_ms)
 
 
 def frames(ev, clock, sniff):
@@ -127,14 +92,11 @@ def frames(ev, clock, sniff):
     b, _ = R.in_box(f['x'], f['y'], R.DIRECTION_BIN_PX)
     f['bin'] = b
     poke = np.asarray(events.as_bool(ev['poke_left']), bool) | np.asarray(events.as_bool(ev['poke_right']), bool)
-    port_bin = {p: int(np.ravel(R.in_box([x], [y], R.DIRECTION_BIN_PX)[0])[0]) for p, (x, y) in R.PORTS_PX.items()}
-    f['in_port'] = np.isin(b, list(port_bin.values())) | poke
+    f['in_port'] = np.isin(b, R.port_bins()) | poke
     moving = np.nan_to_num(f['speed'].to_numpy()) >= MIN_SPEED
-    for p, (px, py) in port_centers().items():
-        dx, dy = px - f['x'].to_numpy(), py - f['y'].to_numpy()
-        d = np.hypot(dx, dy)
-        vr = (f['vx'].to_numpy() * dx + f['vy'].to_numpy() * dy) / np.where(d > 0, d, np.nan)
-        f[f'dist_{p}'] = d / arena.PX_PER_CM
+    approach = arena.port_approach(*(f[c].to_numpy(float) for c in ('x', 'y', 'vx', 'vy')), R.DIRECTION_BIN_PX)
+    for p, (d, vr) in approach.items():
+        f[f'dist_{p}'] = d
         f[f'motion_{p}'] = np.where(~moving, 'still', np.where(vr > 0, 'toward', 'away'))
         f[f'poke_{p}'] = np.asarray(events.as_bool(ev[f'poke_{p}']), bool)
     f['half'] = np.where(f['y'].to_numpy() < port_centers()['left'][1], 'low', 'high')

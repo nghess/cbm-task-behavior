@@ -41,23 +41,21 @@ import sys
 
 import numpy as np
 import pandas as pd
-from scipy.ndimage import gaussian_filter1d
 
 from cbmcore import arena, epochs, events, load_events, outputs
+from cbmcore.arena import PORTS_PX  # noqa: F401  the water ports (median nose at pokes)
+from cbmcore.motion import MAX_GAP_MS, MIN_SPEED, velocity  # the cbm moving rule
 from cbmcore.place import PlaceMaps
 
 from . import config as cfg
 from .occupancy import X_EDGES, Y_EDGES
 from .trials import analysed, discover_sessions
 
-# shared by cbm-direction and cbm-sr
+# shared by cbm-direction and cbm-sr; velocity, SMOOTH_FRAMES, MAX_GAP_MS (also breaks segments and passes) and
+# MIN_SPEED (2 cm/s) are cbmcore.motion's, PORTS_PX cbmcore.arena's (one copy since Dec 17, 2026)
 POINT, BODY = 'nose', 'centroid'      # where the mouse is; which way it is going
-SMOOTH_FRAMES = 3                     # Gaussian sd (frames, ~0.1 s) on the centroid before its velocity
-MAX_GAP_MS = 100.0                    # longer frame gaps break velocity stretches, segments and passes
-MIN_SPEED = 2.0                       # cm/s (3 until Dec 14, 2026; the user's decision, for every cbm project)
 # cbm-direction
 DIRECTION_BIN_PX = arena.DEFAULT_BIN_PX       # 129 px: its place-map grid, on which the port bins are found
-PORTS_PX = {'left': (24, 968), 'right': (852, 988)}
 # cbm-sr
 SR_BIN_PX = 43                        # its fine place-map grid (the in-box test is the same as on 129 px bins)
 MIN_PASS_FRAMES = 5
@@ -79,21 +77,6 @@ COLUMNS = list(dict.fromkeys([*epochs.COLUMNS, 'trial_number', 'flip_state', 'ti
                               *events.xy(POINT), *events.xy(BODY)]))
 
 
-def velocity(t_ms, bx, by, smooth_frames=SMOOTH_FRAMES, max_gap_ms=MAX_GAP_MS):
-    """(vx, vy) in cm/s of the body, as cbm-direction's and cbm-sr's data.velocity."""
-    t = np.asarray(t_ms, float) / 1000.0
-    stretch = np.r_[0, np.cumsum(np.diff(t_ms) > max_gap_ms)]
-    vx, vy = np.full(len(t), np.nan), np.full(len(t), np.nan)
-    for r in np.unique(stretch):
-        i = np.flatnonzero(stretch == r)
-        if len(i) < 2:
-            continue
-        sx = gaussian_filter1d(np.asarray(bx, float)[i], smooth_frames)
-        sy = gaussian_filter1d(np.asarray(by, float)[i], smooth_frames)
-        vx[i], vy[i] = np.gradient(sx, t[i]), np.gradient(sy, t[i])
-    return vx / arena.PX_PER_CM, vy / arena.PX_PER_CM
-
-
 def in_box(x, y, bin_px):
     """Place-map bin of each nose position on a project's grid (-1 outside PLACE_BOX), as both projects' `build`."""
     pm = PlaceMaps([0, 1], [0, 1], [0, 1], bin_px=bin_px)
@@ -101,10 +84,9 @@ def in_box(x, y, bin_px):
 
 
 def port_bins():
-    """cbm-direction's port bins on its 129 px grid."""
+    """cbm-direction's port bins on its 129 px grid (cbmcore.arena.port_bins)."""
     _, pm = in_box([0], [0], DIRECTION_BIN_PX)
-    x, y = zip(*PORTS_PX.values())
-    return np.unique(arena.bin_index(np.array(x, float), np.array(y, float), pm.x_edges, pm.y_edges))
+    return arena.port_bins(pm.x_edges, pm.y_edges)
 
 
 def stretches(on, key, gap):
